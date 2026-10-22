@@ -1,73 +1,108 @@
 # The Complete Guide to Modding Hatred (Total Conversions, FPS / TPS, Hatred 1.666)
 
-A reverse-engineered, technical guide and automated toolkit for installing and running modern Steam Workshop Total Conversion mods—including **Hatred 1.666** and **Hatred 1.333 (First-Person / Third-Person / VR)**—without crashes, memory overflows, or missing menu entries.
+A complete, reverse-engineered walkthrough and automated toolkit for downloading, installing, and running modern Steam Workshop Total Conversion mods—including **Hatred 1.666** and **Hatred 1.333 (First-Person / Third-Person / VR)**—from absolute scratch with zero crashes.
 
 ---
 
 ## Table of Contents
-1. [Overview & Mod Compatibility](#1-overview--mod-compatibility)
-2. [Prerequisites: Engine Version Requirement](#2-prerequisites-engine-version-requirement)
-3. [Mod Structure & Steam Workshop IDs](#3-mod-structure--steam-workshop-ids)
-4. [Deep Dive: The Technical Roadblocks & Reverse-Engineered Solutions](#4-deep-dive-the-technical-roadblocks--reverse-engineered-solutions)
+1. [Compatibility: Checking Your Game Version](#1-compatibility-checking-your-game-version)
+2. [Downloading the Mods (Steam & Non-Steam)](#2-downloading-the-mods-steam--non-steam)
+3. [Installing the Mods: Step-by-Step](#3-installing-the-mods-step-by-step)
+4. [Deep Dive: The Reverse-Engineered Technical Fixes](#4-deep-dive-the-reverse-engineered-technical-fixes)
    - [Bug 1: The 'Fatal error!' Memory Overflow Crash (Goldberg Emulator Bug)](#bug-1-the-fatal-error-memory-overflow-crash-goldberg-emulator-bug)
    - [Bug 2: The Empty 'User Content' Menu (PAK Filename Mismatch)](#bug-2-the-empty-user-content-menu-pak-filename-mismatch)
    - [Bug 3: Mod Activation Auto-Restart Behavior](#bug-3-mod-activation-auto-restart-behavior)
-5. [Quick Start (Automated 1-Click Setup)](#5-quick-start-automated-1-click-setup)
+5. [Automated 1-Click Setup (`fix_hatred.bat`)](#5-automated-1-click-setup-fix_hatredbat)
 6. [Manual Installation & Hex-Patching Guide](#6-manual-installation--hex-patching-guide)
 7. [Repository Contents](#7-repository-contents)
 
 ---
 
-## 1. Overview & Mod Compatibility
+## 1. Compatibility: Checking Your Game Version
 
-Hatred supports in-game Total Conversion (TC) mods through an integrated menu (`User Content` -> `Total Conversions`). Two of the most significant mods created by the community are:
+Before attempting to mod Hatred, verify that you are running a supported engine build.
 
-* **Hatred 1.666 (Steam Workshop ID `1942241858`):** Complete gameplay and audiovisual overhaul, revamping weapon ballistics, destruction physics, audio effects, execution mechanics, and mission difficulty.
-* **Hatred 1.333 (Steam Workshop ID `2872983524`):** Total perspective overhaul featuring true First-Person (FPS), over-the-shoulder Third-Person (TPS), and VR headset camera support.
+| Game Version | Engine Version | Executable Size | Mod Support |
+| :--- | :--- | :--- | :--- |
+| **Retail 2015 (v1.0 FitGirl / Skidrow)** | Unreal Engine 4.7 / 4.8 | ~31.8 MB | ❌ **Incompatible** (crashes on boot) |
+| **Survival Update (Build 24112025+)** | Unreal Engine 4.10.2 | ~40.7 MB | ✔️ **Fully Supported** (native TC loader) |
 
-However, running these mods on modern installations—especially portable or emulated copies—triggers severe engine crashes and discovery issues. This repository explains why those issues occur and provides fixes for them.
-
----
-
-## 2. Prerequisites: Engine Version Requirement
-
-> [!IMPORTANT]
-> The original retail 2015 v1.0 release (Unreal Engine 4.7 / 4.8) **cannot run modern mods**.
-
-* **Why?** Modern Steam Workshop Total Conversions are compiled targeting **Unreal Engine 4.10.2** (UAsset summary package version `-6`). The 2015 release (UAsset summary version `-5`) lacks the necessary engine classes (`EMenuTypes::UserContentMenu`, updated `HatredPlayerController` CDO structures).
-* **Requirement:** Ensure you are running Hatred Build `24112025` (Survival Update) or newer, running Unreal Engine 4.10.2.
+### How to verify your build:
+1. Navigate to `<GameRoot>\Hatred\Binaries\Win64\`.
+2. Right-click `Hatred-Win64-Shipping.exe` -> **Properties** -> **Details**.
+3. Product version should read **`4.10.2`** (or file size should be ~40,796,672 bytes).
+4. If you have the 2015 v1.0 release, you must update your installation to the Survival Update build. Modern mods use UE4.10 UAsset version `-6` and engine classes (`EMenuTypes::UserContentMenu`, updated `HatredPlayerController` CDO structures) that will crash older engines.
 
 ---
 
-## 3. Mod Structure & Steam Workshop IDs
+## 2. Downloading the Mods (Steam & Non-Steam)
 
-A valid Hatred Total Conversion mod consists of two files:
-1. **`.hatmod` file:** A serialized binary descriptor (`FDCPerModSettingsData`) containing the mod's internal GUID, version, title, and total conversion flags.
-2. **`.pak` file:** The Unreal Engine pak archive containing the cooked game assets and blueprints.
+The two major community Total Conversion mods are hosted on Steam Workshop:
 
-Both files must reside inside:
+* **Hatred 1.666 (Overhaul & Visuals):**
+  * Workshop URL: [https://steamcommunity.com/sharedfiles/filedetails/?id=1942241858](https://steamcommunity.com/sharedfiles/filedetails/?id=1942241858)
+  * Workshop ID: `1942241858`
+* **Hatred 1.333 (First-Person, Third-Person, VR):**
+  * Workshop URL: [https://steamcommunity.com/sharedfiles/filedetails/?id=2872983524](https://steamcommunity.com/sharedfiles/filedetails/?id=2872983524)
+  * Workshop ID: `2872983524`
+
+### How to download the files:
+* **If you own the game on Steam:** Click "Subscribe" on the workshop pages.
+* **If you are using a portable / offline copy:**
+  * **Option A (SteamCMD):**
+    Open command prompt and run:
+    ```bash
+    steamcmd +login anonymous +workshop_download_item 341940 1942241858 +workshop_download_item 341940 2872983524 +quit
+    ```
+    The files will be downloaded to `steamapps\workshop\content\341940\<ModID>\`.
+  * **Option B (Web Workshop Downloaders):**
+    Paste the workshop URLs above into any standard Steam Workshop downloader to fetch the `.zip` or `.rar` archives.
+
+---
+
+## 3. Installing the Mods: Step-by-Step
+
+Anyone can install the mods completely in 4 simple steps:
+
+### Step 1: Place Files in the Mods Folder
+Inside your game directory, navigate to:
+```text
+<GameRoot>\Hatred\Content\Paks\
+```
+Create a folder named `Mods` if it doesn't already exist:
 ```text
 <GameRoot>\Hatred\Content\Paks\Mods\
 ```
+Copy your downloaded `.pak` files into this `Mods` folder.
+*(If your downloader did not provide the `.hatmod` descriptor files, don't worry: our tool includes them in `mod_descriptors/`)*.
 
-| Mod Name | Workshop ID | Descriptor File | PAK Archive |
-| :--- | :--- | :--- | :--- |
-| **Hatred 1.333 (FPS/TPS/VR)** | `2872983524` | `Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.hatmod` | `Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.pak` |
-| **Hatred 1.666** | `1942241858` | `Hatred16_B892D52F48EC9CF01B4A718BA15B726E.hatmod` | `Hatred16_B892D52F48EC9CF01B4A718BA15B726E.pak` |
+### Step 2: Run the 1-Click Fixer
+1. Copy `fix_hatred.bat` and the `mod_descriptors` folder into your game root directory (where `Hatred.exe` is located).
+2. Double-click `fix_hatred.bat`.
+3. The tool will automatically:
+   * Hex-patch the Goldberg Steam emulator bug to prevent the fatal error startup crash.
+   * Create the correct `.pak` hardlinks so Unreal Engine's mod loader discovers the archives.
+   * Copy the required `.hatmod` descriptor files if missing.
 
-*(Note: Pre-extracted `.hatmod` descriptor templates are included in the `mod_descriptors/` folder of this repository in case your downloader only fetched the `.pak` file.)*
+### Step 3: Launch and Activate In-Game
+1. Launch `Hatred\Binaries\Win64\Hatred-Win64-Shipping.exe`.
+2. In the main menu, click **User Content**.
+3. Click **Total Conversions**.
+4. You will see both **Hatred 1.6 - Beta** and **Hatred 1.333** in the list.
+5. Select the mod you want and click **Apply / Activate**.
+6. The game window will close and automatically relaunch with the mod active!
 
 ---
 
-## 4. Deep Dive: The Technical Roadblocks & Reverse-Engineered Solutions
+## 4. Deep Dive: The Reverse-Engineered Technical Fixes
 
 ### Bug 1: The 'Fatal error!' Memory Overflow Crash (Goldberg Emulator Bug)
 
 #### Symptom:
 When launching the game, a background dialog box labeled `Fatal error!` appears. While the main menu loads behind it, clicking "OK" immediately terminates the process.
 
-#### Root Cause Analysis:
-During startup, Unreal Engine 4 launches a background worker thread executing `FOnlineAsyncTaskRequestEnumerateUGCFiles::Tick` (at offset `+0x18078c0` in `Hatred-Win64-Shipping.exe`).
+#### Root Cause:
+During startup, Unreal Engine 4 launches a background worker thread executing `FOnlineAsyncTaskRequestEnumerateUGCFiles::Tick` (at offset `+0x18078c0` in `Hatred-Win64-Shipping.exe`):
 
 ```assembly
 0x1418079b9: call qword ptr [rip + 0xcdcf79] ; Calls SteamUGC()
@@ -105,7 +140,7 @@ When `GetNumSubscribedItems()` returns `0`, the engine jumps directly to cleanup
 #### Symptom:
 The game starts cleanly, but entering **User Content** -> **Total Conversions** shows an empty list.
 
-#### Root Cause Analysis:
+#### Root Cause:
 In `Hatred-Win64-Shipping.exe`, `UHatredGameInstance::EnumerateMods` (offset `+0x171e00`) scans `Hatred/Content/Paks/Mods/` for `*.hatmod` files. For each file, it deserializes the internal name (`ModInternalName`) and constructs:
 ```text
 PakPath = GetPath(hatmod) + "/" + ModInternalName + ".pak"
@@ -135,22 +170,14 @@ Unreal Engine terminates the process and relaunches itself with the `-NoStartupM
 
 ---
 
-## 5. Quick Start (Automated 1-Click Setup)
+## 5. Automated 1-Click Setup (`fix_hatred.bat`)
 
-### Option A: Standalone Batch File (No Python Required)
-1. Download or clone this repository.
-2. Copy `fix_hatred.bat` and the `mod_descriptors/` folder into your Hatred game root directory (or run `fix_hatred.bat` and specify your game path when prompted).
-3. The script will automatically:
-   * Binary-patch both instances of `steam_api64.dll` (`Engine\Binaries` and `Hatred\Binaries`).
-   * Create the required NTFS hardlinks for both Hatred 1.333 and Hatred 1.666 pak archives.
-   * Deploy any missing `.hatmod` descriptor files.
-4. Launch Hatred and open **User Content** -> **Total Conversions**.
+The easiest way to apply all fixes:
+1. Download this repo as a ZIP (or clone it).
+2. Copy `fix_hatred.bat` and `mod_descriptors/` into your game root.
+3. Run `fix_hatred.bat`.
 
-### Option B: Python Utility
-Run the cross-platform Python fixer:
-```bash
-python apply_fixes.py "C:\Path\To\Hatred"
-```
+*(If Python is preferred, you can also run `python apply_fixes.py "C:\Path\To\Hatred"`)*.
 
 ---
 
