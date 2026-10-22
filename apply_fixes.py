@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """
-Hatred Modern Mod Fixer & Patch Script
-======================================
-1. Patches Goldberg steam_api64.dll to prevent the 3.4 billion item allocation crash (Fatal error).
-2. Fixes pak file names in Hatred/Content/Paks/Mods/ so UE4 EnumerateMods recognizes them.
+Hatred Modern Mod Fixer & Patcher
+=================================
+Automated utility to:
+1. Binary-patch the Goldberg steam_api64.dll memory overflow bug (ISteamUGC007::GetNumSubscribedItems).
+2. Create hardlinks for Steam Workshop pak archives matching the internal UE4 naming format.
+3. Deploy .hatmod descriptor files if missing from the mod_descriptors folder.
 """
 
 import os
 import sys
+import shutil
 
 def patch_steam_api_dll(dll_path):
     if not os.path.exists(dll_path):
-        print(f"[-] Not found: {dll_path}")
+        print(f"[-] DLL not found: {dll_path}")
         return False
 
     patch_offset = 0x147af0
@@ -42,8 +45,8 @@ def patch_steam_api_dll(dll_path):
 def fix_pak_hardlinks(game_root):
     mods_dir = os.path.join(game_root, "Hatred", "Content", "Paks", "Mods")
     if not os.path.exists(mods_dir):
-        print(f"[-] Mods directory not found: {mods_dir}")
-        return
+        os.makedirs(mods_dir, exist_ok=True)
+        print(f"[*] Created Mods directory: {mods_dir}")
 
     links = [
         ('Hatred1333_68F76C0A40C80F143A0502A72B62FA7F-WindowsNoEditor.pak', 'Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.pak'),
@@ -59,18 +62,39 @@ def fix_pak_hardlinks(game_root):
                     os.link(src, dst)
                     print(f"[+] Created hardlink: {dst_name} -> {src_name}")
                 except Exception as e:
-                    print(f"[!] Failed to create hardlink: {e}")
+                    print(f"[!] Failed to create hardlink ({e}), copying instead...")
+                    shutil.copyfile(src, dst)
+                    print(f"[+] Copied: {dst_name}")
             else:
                 print(f"[*] Expected pak already exists: {dst_name}")
 
-def main():
-    game_root = sys.argv[1] if len(sys.argv) > 1 else r"C:\Games\Hatred"
-    if not os.path.isdir(game_root):
-        print(f"[!] Game directory does not exist: {game_root}")
-        print("Usage: python apply_fixes.py [PATH_TO_HATRED_ROOT]")
-        sys.exit(1)
+    # Copy .hatmod templates if missing
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    desc_dir = os.path.join(script_dir, "mod_descriptors")
+    if os.path.exists(desc_dir):
+        for fname in os.listdir(desc_dir):
+            if fname.endswith(".hatmod"):
+                src_desc = os.path.join(desc_dir, fname)
+                dst_desc = os.path.join(mods_dir, fname)
+                if not os.path.exists(dst_desc):
+                    shutil.copyfile(src_desc, dst_desc)
+                    print(f"[+] Deployed missing descriptor: {fname}")
 
-    print(f"--- Applying Hatred Mod Fixes to: {game_root} ---")
+def main():
+    if len(sys.argv) > 1:
+        game_root = sys.argv[1]
+    else:
+        # Check current working directory or standard default locations
+        if os.path.exists(os.path.join(".", "Hatred", "Binaries", "Win64", "Hatred-Win64-Shipping.exe")):
+            game_root = os.path.abspath(".")
+        elif os.path.exists(r"C:\Games\Hatred\Hatred\Binaries\Win64\Hatred-Win64-Shipping.exe"):
+            game_root = r"C:\Games\Hatred"
+        else:
+            print("Usage: python apply_fixes.py <PATH_TO_HATRED_ROOT>")
+            sys.exit(1)
+
+    print(f"=== Hatred Modern Mod Fixer ===")
+    print(f"Target: {game_root}")
     dll_candidates = [
         os.path.join(game_root, "Engine", "Binaries", "ThirdParty", "Steamworks", "Steamv132", "Win64", "steam_api64.dll"),
         os.path.join(game_root, "Hatred", "Binaries", "Win64", "steam_api64.dll")
@@ -79,7 +103,7 @@ def main():
         patch_steam_api_dll(dll)
 
     fix_pak_hardlinks(game_root)
-    print("--- Done! ---")
+    print("=== Complete! You can now launch Hatred and select mods in User Content ===")
 
 if __name__ == "__main__":
     main()
