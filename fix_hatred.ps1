@@ -5,7 +5,8 @@
 .DESCRIPTION
     1. Binary-patches the Goldberg steam_api64.dll crash (ISteamUGC007::GetNumSubscribedItems),
        keeping the original as steam_api64.dll.bak.
-    2. Creates hardlinks so Steam Workshop pak archives match the name the mod loader expects.
+    2. Creates hardlinks so every Steam Workshop pak (*-WindowsNoEditor.pak) matches the
+       name the mod loader expects.
     3. Installs the bundled .hatmod descriptors if they are missing.
 
     Normally started by fix_hatred.bat. Can also be run directly:
@@ -93,16 +94,22 @@ if (-not (Test-Path -LiteralPath $modsDir)) {
     Write-Host "[*] Created Mods directory: $modsDir"
 }
 
-$links = @(
-    @{ Src = 'Hatred1333_68F76C0A40C80F143A0502A72B62FA7F-WindowsNoEditor.pak'; Dst = 'Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.pak' },
-    @{ Src = 'Hatred16_B892D52F48EC9CF01B4A718BA15B726E-WindowsNoEditor.pak';   Dst = 'Hatred16_B892D52F48EC9CF01B4A718BA15B726E.pak' }
-)
+# Workshop downloads are named <ModInternalName>-WindowsNoEditor.pak, but the loader
+# looks for <ModInternalName>.pak. Handle every such pak, not just the known mods.
+$suffix = '-WindowsNoEditor.pak'
+$workshopPaks = @(Get-ChildItem -LiteralPath $modsDir -File |
+    Where-Object { $_.Name.EndsWith($suffix, [System.StringComparison]::OrdinalIgnoreCase) })
 
-foreach ($link in $links) {
-    $srcPath = Join-Path $modsDir $link.Src
-    $dstPath = Join-Path $modsDir $link.Dst
+if ($workshopPaks.Count -eq 0) {
+    Write-Host "[*] No *$suffix files found in: $modsDir"
+}
 
-    if (-not (Test-Path -LiteralPath $srcPath)) { continue }
+foreach ($pak in $workshopPaks) {
+    $dstName = $pak.Name.Substring(0, $pak.Name.Length - $suffix.Length) + '.pak'
+    $link = @{ Src = $pak.Name; Dst = $dstName }
+    $srcPath = $pak.FullName
+    $dstPath = Join-Path $modsDir $dstName
+
     if (Test-Path -LiteralPath $dstPath) {
         Write-Host "[*] Expected pak already exists: $($link.Dst)" -ForegroundColor Cyan
         continue

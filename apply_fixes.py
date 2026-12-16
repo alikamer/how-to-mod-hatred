@@ -5,7 +5,7 @@ Hatred Modern Mod Fixer & Patcher
 Automated utility to:
 1. Binary-patch the Goldberg steam_api64.dll memory overflow bug (ISteamUGC007::GetNumSubscribedItems),
    keeping the original as steam_api64.dll.bak.
-2. Create hardlinks for Steam Workshop pak archives matching the internal UE4 naming format.
+2. Create hardlinks for every Steam Workshop pak (*-WindowsNoEditor.pak) matching the internal UE4 naming format.
 3. Deploy .hatmod descriptor files if missing from the mod_descriptors folder.
 """
 
@@ -54,10 +54,16 @@ def fix_pak_hardlinks(game_root):
         os.makedirs(mods_dir, exist_ok=True)
         print(f"[*] Created Mods directory: {mods_dir}")
 
+    # Workshop downloads are named <ModInternalName>-WindowsNoEditor.pak, but the loader
+    # looks for <ModInternalName>.pak. Handle every such pak, not just the known mods.
+    suffix = "-WindowsNoEditor.pak"
     links = [
-        ('Hatred1333_68F76C0A40C80F143A0502A72B62FA7F-WindowsNoEditor.pak', 'Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.pak'),
-        ('Hatred16_B892D52F48EC9CF01B4A718BA15B726E-WindowsNoEditor.pak', 'Hatred16_B892D52F48EC9CF01B4A718BA15B726E.pak')
+        (name, name[:-len(suffix)] + ".pak")
+        for name in sorted(os.listdir(mods_dir))
+        if name.lower().endswith(suffix.lower()) and os.path.isfile(os.path.join(mods_dir, name))
     ]
+    if not links:
+        print(f"[*] No *{suffix} files found in: {mods_dir}")
 
     for src_name, dst_name in links:
         src = os.path.join(mods_dir, src_name)
