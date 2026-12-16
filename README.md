@@ -24,7 +24,7 @@ Before attempting to mod Hatred, verify that you are running a supported engine 
 
 | Game Version | Engine Version | Executable Size | Mod Support |
 | :--- | :--- | :--- | :--- |
-| **Retail 2015 (v1.0 FitGirl / Skidrow)** | Unreal Engine 4.7 / 4.8 | ~31.8 MB | ❌ **Incompatible** (crashes on boot) |
+| **Retail 2015 (v1.0)** | Unreal Engine 4.7 / 4.8 | ~31.8 MB | ❌ **Incompatible** (crashes on boot) |
 | **Survival Update (Build 24112025+)** | Unreal Engine 4.10.2 | ~40.7 MB | ✔️ **Fully Supported** (native TC loader) |
 
 ### How to verify your build:
@@ -73,16 +73,17 @@ Create a folder named `Mods` if it doesn't already exist:
 ```text
 <GameRoot>\Hatred\Content\Paks\Mods\
 ```
-Copy your downloaded `.pak` files into this `Mods` folder.
-*(If your downloader did not provide the `.hatmod` descriptor files, don't worry: our tool includes them in `mod_descriptors/`)*.
+Copy your downloaded `.pak` files into this `Mods` folder. You can leave the `-WindowsNoEditor.pak` names as they are: the fixer takes care of them.
+*(If your downloader did not provide the `.hatmod` descriptor files for the two mods above, don't worry: our tool includes them in `mod_descriptors/`)*.
 
 ### Step 2: Run the 1-Click Fixer
-1. Copy `fix_hatred.bat` and the `mod_descriptors` folder into your game root directory (where `Hatred.exe` is located).
+1. Copy `fix_hatred.bat`, `fix_hatred.ps1` and the `mod_descriptors` folder into your game root directory (where `Hatred.exe` is located). Keep them together: the `.bat` only launches the `.ps1`.
 2. Double-click `fix_hatred.bat`.
 3. The tool will automatically:
-   * Hex-patch the Goldberg Steam emulator bug to prevent the fatal error startup crash.
-   * Create the correct `.pak` hardlinks so Unreal Engine's mod loader discovers the archives.
+   * Back up `steam_api64.dll` to `steam_api64.dll.bak`, then hex-patch the Goldberg Steam emulator bug to prevent the fatal error startup crash.
+   * Create the correct `.pak` hardlinks for **every** `*-WindowsNoEditor.pak` in the `Mods` folder, so Unreal Engine's mod loader discovers the archives (not just the two mods above).
    * Copy the required `.hatmod` descriptor files if missing.
+4. Check that the window ends with **All operations completed!**. If it shows `[ERROR]`, read the message above it (usually a wrong game path).
 
 ### Step 3: Launch and Activate In-Game
 1. Launch `Hatred\Binaries\Win64\Hatred-Win64-Shipping.exe`.
@@ -126,12 +127,21 @@ During startup, Unreal Engine 4 launches a background worker thread executing `F
 5. `TArray::AddZeroed` attempted to allocate memory for 3.4 billion items, causing an access violation (`0xc0000005`) in `VCRUNTIME140.dll!memcpy`.
 
 #### The Fix:
+The `ISteamUGC007` vtable entry does not point at the stub directly. It points at a small *adjustor thunk*, which fixes up the `this` pointer for the interface sub-object and then jumps to the stub:
+```assembly
+0x1801486f0: sub rcx, 0x30          ; file offset 0x147af0
+0x1801486f4: jmp 0x180129980        ; -> mov al, 1; ret
+```
+We patch **the thunk, not the stub**. A tiny `mov al, 1; ret` body is the kind of code the compiler folds and shares between many emulator methods, so overwriting it could change unrelated functions. The thunk belongs to this vtable entry only.
+
 We binary-patch the thunk in `steam_api64.dll` at file offset `0x147af0` to return `0` cleanly:
 ```text
-Original bytes: 48 83 E9 30 E9 87 12 FE FF  (sub rcx, 0x30; jmp ...)
+Original bytes: 48 83 E9 30 E9 87 12 FE FF  (sub rcx, 0x30; jmp 0x180129980)
 Patched bytes:  31 C0 C3 90 90 90 90 90 90  (xor eax, eax; ret; nop * 6)
 ```
 When `GetNumSubscribedItems()` returns `0`, the engine jumps directly to cleanup (`0x141807afe`), completely bypassing the crash.
+
+The fixers save the original file as `steam_api64.dll.bak` first. To undo the patch, delete `steam_api64.dll` and rename the `.bak` back.
 
 ---
 
@@ -155,6 +165,7 @@ Create an NTFS hardlink (or duplicate/rename) so that the expected `.pak` filena
 mklink /H "Hatred16_B892D52F48EC9CF01B4A718BA15B726E.pak" "Hatred16_B892D52F48EC9CF01B4A718BA15B726E-WindowsNoEditor.pak"
 mklink /H "Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.pak" "Hatred1333_68F76C0A40C80F143A0502A72B62FA7F-WindowsNoEditor.pak"
 ```
+The same applies to any other Workshop mod: `<ModInternalName>-WindowsNoEditor.pak` needs a `<ModInternalName>.pak` next to it. Both fixers scan the `Mods` folder and do this for every such file, falling back to a copy if a hardlink cannot be created (e.g. on a non-NTFS drive).
 
 ---
 
@@ -174,8 +185,16 @@ Unreal Engine terminates the process and relaunches itself with the `-NoStartupM
 
 The easiest way to apply all fixes:
 1. Download this repo as a ZIP (or clone it).
-2. Copy `fix_hatred.bat` and `mod_descriptors/` into your game root.
+2. Copy `fix_hatred.bat`, `fix_hatred.ps1` and `mod_descriptors/` into your game root.
 3. Run `fix_hatred.bat`.
+
+The fixer is safe to run more than once: already-patched DLLs and existing links are detected and skipped.
+
+You can also pass the game path explicitly, or skip the `.bat`:
+```cmd
+fix_hatred.bat "C:\Path\To\Hatred"
+powershell -ExecutionPolicy Bypass -File fix_hatred.ps1 -GameRoot "C:\Path\To\Hatred"
+```
 
 *(If Python is preferred, you can also run `python apply_fixes.py "C:\Path\To\Hatred"`)*.
 
@@ -191,11 +210,11 @@ If you prefer to perform the fixes manually using a hex editor (e.g. HxD):
    * Navigate to offset `0x147AF0`.
    * Verify the original bytes: `48 83 E9 30 E9 87 12 FE FF`
    * Replace with: `31 C0 C3 90 90 90 90 90 90`
-   * Save the file.
+   * Save the file. *(Make a copy of the original DLL before editing, so you can restore it.)*
 
 2. **Setting up Mod Files:**
    * Place your `.hatmod` descriptor in `Hatred\Content\Paks\Mods\`.
-   * Ensure the `.pak` file in that folder is named exactly:
+   * Ensure the `.pak` file in that folder is named exactly `<ModInternalName>.pak`, for example:
      * For 1.666: `Hatred16_B892D52F48EC9CF01B4A718BA15B726E.pak`
      * For 1.333: `Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.pak`
 
@@ -207,8 +226,10 @@ If you prefer to perform the fixes manually using a hex editor (e.g. HxD):
 ## 7. Repository Contents
 
 * `README.md`: This comprehensive guide.
-* `fix_hatred.bat`: Zero-dependency, 1-click Windows batch & PowerShell automation script.
-* `apply_fixes.py`: Cross-platform Python patcher and link creator.
+* `fix_hatred.bat`: Zero-dependency, 1-click launcher: finds the game folder and runs `fix_hatred.ps1`.
+* `fix_hatred.ps1`: The Windows PowerShell fixer (DLL backup + patch, pak hardlinks, descriptors). Uses only the PowerShell built into Windows.
+* `apply_fixes.py`: Cross-platform Python patcher and link creator (same fixes).
+* `.gitattributes`: Keeps Windows line endings on `.bat` / `.ps1` files in ZIP downloads.
 * `mod_descriptors/`:
   * `Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.hatmod`
   * `Hatred16_B892D52F48EC9CF01B4A718BA15B726E.hatmod`
