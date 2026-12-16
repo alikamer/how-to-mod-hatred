@@ -3,7 +3,8 @@
 Hatred Modern Mod Fixer & Patcher
 =================================
 Automated utility to:
-1. Binary-patch the Goldberg steam_api64.dll memory overflow bug (ISteamUGC007::GetNumSubscribedItems).
+1. Binary-patch the Goldberg steam_api64.dll memory overflow bug (ISteamUGC007::GetNumSubscribedItems),
+   keeping the original as steam_api64.dll.bak.
 2. Create hardlinks for Steam Workshop pak archives matching the internal UE4 naming format.
 3. Deploy .hatmod descriptor files if missing from the mod_descriptors folder.
 """
@@ -30,6 +31,11 @@ def patch_steam_api_dll(dll_path):
 
     current_bytes = data[patch_offset:patch_offset+len(expected_bytes)]
     if current_bytes == expected_bytes:
+        # Keep the original so the patch can be undone by restoring the .bak file.
+        backup_path = dll_path + ".bak"
+        if not os.path.exists(backup_path):
+            shutil.copy2(dll_path, backup_path)
+            print(f"[+] Backed up original DLL to: {backup_path}")
         data[patch_offset:patch_offset+len(replacement_bytes)] = replacement_bytes
         with open(dll_path, 'wb') as f:
             f.write(data)

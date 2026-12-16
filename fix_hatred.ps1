@@ -3,7 +3,8 @@
     Hatred Modern Mod Fixer & Patcher.
 
 .DESCRIPTION
-    1. Binary-patches the Goldberg steam_api64.dll crash (ISteamUGC007::GetNumSubscribedItems).
+    1. Binary-patches the Goldberg steam_api64.dll crash (ISteamUGC007::GetNumSubscribedItems),
+       keeping the original as steam_api64.dll.bak.
     2. Creates hardlinks so Steam Workshop pak archives match the name the mod loader expects.
     3. Installs the bundled .hatmod descriptors if they are missing.
 
@@ -61,6 +62,12 @@ foreach ($dll in $dllPaths) {
     }
 
     if (Test-BytesAt $bytes $patchOffset $expected) {
+        # Keep the original so the patch can be undone by restoring the .bak file.
+        $backup = "$dll.bak"
+        if (-not (Test-Path -LiteralPath $backup)) {
+            Copy-Item -LiteralPath $dll -Destination $backup
+            Write-Host "[+] Backed up original DLL to: $backup" -ForegroundColor Green
+        }
         [Array]::Copy($replacement, 0, $bytes, $patchOffset, $replacement.Length)
         [System.IO.File]::WriteAllBytes($dll, $bytes)
         Write-Host "[+] Patched Goldberg crash bug in: $dll" -ForegroundColor Green
