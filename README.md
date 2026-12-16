@@ -230,6 +230,7 @@ If you prefer to perform the fixes manually using a hex editor (e.g. HxD):
 * `fix_hatred.ps1`: The Windows PowerShell fixer (DLL backup + patch, pak hardlinks, descriptors). Uses only the PowerShell built into Windows.
 * `apply_fixes.py`: Cross-platform Python patcher and link creator (same fixes).
 * `.gitattributes`: Keeps Windows line endings on `.bat` / `.ps1` files in ZIP downloads.
+* `LICENSE`: MIT license for the guide and scripts.
 * `mod_descriptors/`:
   * `Hatred1333_68F76C0A40C80F143A0502A72B62FA7F.hatmod`
   * `Hatred16_B892D52F48EC9CF01B4A718BA15B726E.hatmod`
@@ -237,4 +238,18 @@ If you prefer to perform the fixes manually using a hex editor (e.g. HxD):
 ---
 
 ## License & Disclaimer
-This guide and toolkit are intended solely for educational, reverse-engineering, and compatibility purposes to enable user-created modifications on legally acquired game installations. All trademarks and game assets belong to Destructive Creations.
+
+### License
+The guide text and the scripts in this repository are released under the [MIT License](LICENSE).
+
+The license covers only the original work in this repository. It does **not** cover Hatred, its executables or assets, the Goldberg Steam Emulator, Steamworks, or any Steam Workshop mod (including the metadata in `mod_descriptors/`). Those belong to their respective owners and remain under their own terms.
+
+### Disclaimer
+* **Use at your own risk.** This toolkit modifies files in your game installation, including a binary patch to `steam_api64.dll`. It is provided "as is", without warranty of any kind. The authors are not liable for any damage, data loss, crashes, broken installations, account issues or other consequences arising from its use.
+* **Back up first.** The fixers keep a copy of the original DLL as `steam_api64.dll.bak`, but you are responsible for backing up your game folder and save files before applying any modification.
+* **No game files are distributed.** This repository contains no Hatred executables, assets or mod content: only documentation, analysis notes and scripts that patch files you already have. You need your own legally obtained copy of the game, and you are responsible for complying with its license, the Steam Subscriber Agreement and the laws of your country.
+* **Not affiliated.** This is an unofficial community project. It is not affiliated with, endorsed by or supported by Destructive Creations, Valve, the Goldberg Steam Emulator project or the authors of the mods mentioned. Do not contact them for support with this toolkit.
+* **Educational and compatibility purposes.** The reverse-engineering notes are published to document the cause of the crashes and to enable user-created modifications on legally acquired installations.
+* **Mods belong to their authors.** Hatred 1.666, Hatred 1.333 and any other Workshop mods are the work of their respective creators. Download them from their official Workshop pages.
+
+All trademarks, game names and game assets belong to their respective owners, including Destructive Creations.
